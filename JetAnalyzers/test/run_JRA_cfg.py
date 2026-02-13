@@ -5,7 +5,7 @@ import FWCore.ParameterSet.Config as cms
 #!
 # Conditions source options: GT, SQLite, DB
 conditionsSource = "GT"
-era = "Spring16_25nsV1_MC"
+era = "HINPbPbSpring23MiniAOD_MC" # it doesn't matter what you put here
 doProducer = False
 process = cms.Process("JRA")
 multithread = False
@@ -48,7 +48,7 @@ for k, v in algsizetype.items():
 #! CONDITIONS (DELIVERING JEC BY DEFAULT!)
 #!
 process.load("Configuration.StandardSequences.FrontierConditions_GlobalTag_cff")
-process.GlobalTag.globaltag = cms.string('125X_mcRun3_2022_realistic_v3')
+process.GlobalTag.globaltag = cms.string('132X_mcRun3_2023_realistic_HI_v10')
 
 if conditionsSource != "GT":
     if conditionsSource == "DB":
@@ -81,8 +81,7 @@ except ImportError:
 #    process.source = cms.Source("PoolSource", fileNames = inputFiles )
 
     inputFiles = cms.untracked.vstring(
-#            '/store/group/phys_heavyions/ec/lcunquei/Run3PbPbDijets_full_reco_justAOD/name/230831_161549/0000/step3_RAW2DIGI_L1Reco_RECO_352.root',
-        '/store/mc/RunIIIpp5p36Winter24MiniAOD/QCD_pThat-15to1200_TuneCP5_5p36TeV_pythia8/MINIAODSIM/NoPU_FEVTDEBUGHLT_forTracking_141X_mcRun3_2024_realistic_ppRef5TeV_v7-v4/2810000/19e4be36-d724-4a20-a7b6-043e314e4a0b.root'
+        '/store/mc/HINPbPbSpring23MiniAOD/GNucleus-QCD_Pthat5_5p36TeV_pythia8/MINIAODSIM/NoPU_UPC_UPC_132X_mcRun3_2023_realistic_HI_v9-v2/70000/3da68cd9-54e8-44a3-92f5-cd3369414a5f.root'
             )
     process.source = cms.Source("PoolSource", fileNames = inputFiles )
 
