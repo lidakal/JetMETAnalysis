@@ -1,27 +1,24 @@
 from WMCore.Configuration import Configuration
 config = Configuration()
+
 config.section_("General")
-config.General.requestName = 'Run3DjJRA'
-config.General.workArea = 'MyWorkArea'
+config.General.requestName = 'GNucleus-QCD-PhotonBeamB_Pthat0_UPC_5p36TeV_pythia8_JRA_v2'
+config.General.workArea = 'crab_projects'
 
 config.section_("JobType")
-config.JobType.pluginName = 'Analysis'
+config.JobType.pluginName = 'Analysis'  
 config.JobType.psetName = 'run_JRA_cfg.py'
 config.JobType.allowUndistributedCMSSW = True
-#config.JobType.inputFiles = ['']
-config.JobType.maxMemoryMB = 5000
+# config.JobType.maxMemoryMB = 5000
+
 config.section_("Data")
-config.Data.userInputFiles = open('/afs/cern.ch/user/l/lcunquei/Run3/CMSSW_13_2_0_pre1/src/JetMETAnalysis/JetAnalyzers/test/inputfiles.txt').readlines();
-config.Data.outputPrimaryDataset = 'Run3PbPbDijets_JRA'
-config.Data.inputDBS = 'https://cmsweb.cern.ch/dbs/prod/global/DBSReader/'
-config.Data.splitting = 'FileBased'
-config.Data.unitsPerJob = 1
+# config.Data.inputDataset = '/GNucleus-QCD_Pthat5_5p36TeV_pythia8/HINPbPbSpring23MiniAOD-NoPU_UPC_UPC_132X_mcRun3_2023_realistic_HI_v9-v2/MINIAODSIM'
+# config.Data.inputDataset = '/GNucleus-QCD-PhotonBeamA_Pthat0_UPC_5p36TeV_pythia8/HINPbPbSpring23MiniAOD-NoPU_UPC_UPC_132X_mcRun3_2023_realistic_HI_v9-v3/MINIAODSIM'
+config.Data.inputDataset = '/GNucleus-QCD-PhotonBeamB_Pthat0_UPC_5p36TeV_pythia8/HINPbPbSpring23MiniAOD-NoPU_UPC_UPC_132X_mcRun3_2023_realistic_HI_v9-v2/MINIAODSIM'
+# config.Data.splitting = 'FileBased'
+config.Data.splitting = 'LumiBased'
+config.Data.unitsPerJob = 23
 config.Data.publication = False
-config.Data.publishDBS = 'https://cmsweb.cern.ch/dbs/prod/phys03/DBSWriter/'
-config.Data.outputDatasetTag = 'name'
-config.Data.outLFNDirBase = '/store/group/phys_heavyions/ec/lcunquei/'
-config.Data.ignoreLocality = False
 
 config.section_("Site")
-
-config.Site.storageSite = 'T2_CH_CERN'
+config.Site.storageSite = 'T3_KR_KNU'
