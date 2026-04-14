@@ -2,6 +2,7 @@
 #include "JetMETAnalysis/JetUtilities/interface/L2Creator.hh"
 
 using namespace std;
+constexpr size_t netabins = 26;
 
 ////////////////////////////////////////////////////////////////////////////////
 // implement L2Creator class
@@ -161,13 +162,18 @@ void L2Creator::loopOverAlgorithms(string makeCanvasVariable) {
         odir = (TDirectoryFile*)ofile->mkdir(alg.c_str());
         odir->cd();
 
+        std::cout << "Loading histograms for " << alg << " ... " << std::endl;
         //
         // Load the input histograms from jra.root or jra_f.root (or other name if reset by user)
         //
         hl_rsp.load_objects(idir,"RelRsp:JetEta:RefPt");
+        // std::cout << "Finished loading hl_rsp for " << alg << std::endl;
         hl_refpt.load_objects(idir,"RefPt:JetEta:RefPt");
+        // std::cout << "Finished loading hl_refpt for " << alg << std::endl;
         hl_jetpt.load_objects(idir,"JetPt:JetEta:RefPt");
+        // std::cout << "Finished loading hl_jetpt for " << alg << std::endl;
 
+        // hl_rsp.print();
 
         //
         // Absolute response/correction as a function of pT for each eta bin
@@ -212,6 +218,7 @@ void L2Creator::loopOverAlgorithms(string makeCanvasVariable) {
 
 //______________________________________________________________________________
 void L2Creator::loopOverEtaBins() {
+    std::cout << "Looping over eta bins" << std::endl;
     string alg = ji->getAbbreviation();
     vector<unsigned int> indices;
     TH1F* hrsp(0);
@@ -223,12 +230,16 @@ void L2Creator::loopOverEtaBins() {
     FitResults.setf(ios::right);
 
     //draw prob,chi2 vs eta
-    double etabin[82], Chi2NDF[82], Prob[82], Prob_0p009[82];
+    double etabin[netabins], Chi2NDF[netabins], Prob[netabins], Prob_0p009[netabins];
 
     while ((hrsp=hl_rsp.next_object(indices))) {
 
         unsigned int ieta=indices[0];
         unsigned int ipt =indices[1];
+
+        // RESTRICT ETA RANGE FOR NOW ONLY -- REMOVE LATER
+        // if (hl_rsp.minimum(0,ieta) >= 0) break;
+        // if (hl_rsp.minimum(0,ieta) < 0) continue;
 
         //
         // create new graphs if a new eta bin comes around
@@ -244,16 +255,18 @@ void L2Creator::loopOverEtaBins() {
 
         //
         // only add points to the graphs if the current histo is not empty
-        // the current setting might be a little high
+        // the current setting (30) might be a little high
         //
-        if (hrsp->GetEntries() > 30) {//hrsp->Integral()!=0) {//EDW 4
+        if (hrsp->GetEntries() > 20) {//hrsp->Integral()!=0) {//EDW 4
 
-            //TF1*  frsp    = (TF1*)hrsp->GetListOfFunctions()->Last();
-            //std::cout << "hrspName = " << hrsp->GetName() << ": frsp = " << frsp << std::endl;
+            // TF1*  frsp    = (TF1*)hrsp->GetListOfFunctions()->Last();
+            // std::cout << "hrspName = " << hrsp->GetName() << ": frsp = " << frsp << std::endl;
             TH1F* hrefpt  = hl_refpt.object(indices);
             TH1F* hjetpt  = hl_jetpt.object(indices);
 
             assert(hrefpt->GetEntries()>0&&hjetpt->GetEntries()>0);
+
+            // std::cout << "  hrsp->GetEntries() = " << hrsp->GetEntries() << ", hrefpt->GetEntries() = " << hrefpt->GetEntries() << ", hjetpt->GetEntries() = " << hjetpt->GetEntries() << std::endl;
 
             double ejetpt;
             double jetpt;
@@ -291,20 +304,25 @@ void L2Creator::loopOverEtaBins() {
             double eabsrsp = epeak;
             double abscor = 0.0;
             double eabscor = 0.0;
-
+            
             if (absrsp > 0 ) {
                 abscor  =1.0/absrsp;
                 eabscor = abscor*abscor*epeak;
 
-		//Mikko's suggestion of minimum uncertainty of 0.1%
-		if(eabscor<0.001*abscor){
-			eabscor = 0.001*abscor;
-		}
+                //Mikko's suggestion of minimum uncertainty of 0.1%
+                if(eabscor<0.001*abscor){
+                    eabscor = 0.001*abscor;
+                }
 		
 
             }
+
+            // std::cout << "  absrsp = " << absrsp << " +/- " << eabsrsp << ", abscor = " << abscor << " +/- " << eabscor << std::endl;
+            // std::cout << "  abscor>0 = " << (abscor>0) << ", absrsp>0 = " << (absrsp>0) << ", eabscor>1e-5 = " << (eabscor>1e-5) << ", eabscor/abscor<0.5 = " << (eabscor/abscor<0.5) << ", eabsrsp>1e-4 = " << (eabsrsp>1e-4) << ", eabsrsp/absrsp<0.5 = " << (eabsrsp/absrsp<0.5) << std::endl;
+
             if ((abscor>0)  && (absrsp>0) && (eabscor>1e-5) && (eabscor/abscor<0.5) && (eabsrsp>1e-4) && (eabsrsp/absrsp<0.5)) {
                 int n = vabsrsp_eta.back()->GetN();
+                // std::cout << "    Adding point " << n << ": refpt = " << refpt << ", absrsp = " << absrsp << " +/- " << eabsrsp << ", jetpt = " << jetpt << ", abscor = " << abscor << " +/- " << eabscor << std::endl;
                 vabsrsp_eta.back()->SetPoint     (n,refpt, absrsp);
                 vabsrsp_eta.back()->SetPointError(n,erefpt,eabsrsp);
                 vabscor_eta.back()->SetPoint     (n,jetpt, abscor);
@@ -331,9 +349,11 @@ void L2Creator::loopOverEtaBins() {
             //xmin = max(gabscor->GetX()[0],3.0);
                 // Sort the points. Doesn't matter which ref pt produced a given jet pt as long as they are sorted.
                 gabscor->Sort();
-                xmin = max(gabscor->GetX()[0],10.0);
+                xmin = max(gabscor->GetX()[0],5.0);
                 xmax = gabscor->GetX()[gabscor->GetN()-1];
             }
+
+            std::cout << "npoints = " << npoints << ", xmin = " << xmin << ", xmax = " << xmax << std::endl;
 
             if (npoints<3 && !delphes) {
                 gabscor->SetPoint     (0, 10.0,1.0);
@@ -398,97 +418,65 @@ void L2Creator::loopOverEtaBins() {
 
 			std::cout<<"ieta = "<<ieta<<std::endl;
 
-//Initial parameters for std+gaus fit for all eta bins are in L1141-1177. Here we can change these initial parameters for specific eta bins if you see that the fits have failed. Commented out for now, but one needs to identify which of the 82 fits fail and try to fix them by changing the parameters below
+            //Initial parameters for std+gaus fit for all eta bins are in L1141-1177. Here we can change these initial parameters for specific eta bins if you see that the fits have failed. Commented out for now, but one needs to identify which of the 82 fits fail and try to fix them by changing the parameters below
 
-/*			if(ieta==7 || ieta==19 || (ieta>=29 && ieta<=40) || (ieta>=47 && ieta<=52) || ieta==55 || ieta==57 || ieta==59 || ieta==62 || ieta==65)
-			{
-				fabscor->SetParameter(0,-0.0221278);
-        			fabscor->SetParLimits(0,-2,25);
-        			fabscor->SetParameter(1,1.2);
-        			fabscor->SetParLimits(1,0,250);
-        			fabscor->SetParameter(2,100);
-        			fabscor->SetParLimits(2,0,200);
-        			fabscor->SetParameter(3,-0.0679365);
-        			fabscor->SetParLimits(3,-15,15);
-        			fabscor->SetParameter(4,2.82597);
-       				fabscor->SetParLimits(4,0,500);
-        			fabscor->SetParameter(5,1.8277);
-        			fabscor->SetParLimits(5,0,50);
-        			fabscor->SetParameter(6,-0.0679365);
-        			fabscor->SetParLimits(6,-20,10);
-        			fabscor->SetParameter(7,3.82597);
-        			fabscor->SetParLimits(7,0,100);
-        			fabscor->SetParameter(8,1.8277);
-				fabscor->SetParLimits(8,-50,50);
-			}
+            // for minEtaBins
+            // if (ieta==5) {
+            //     fabscor->SetParameter(0,1.80131);
+            //     fabscor->SetParLimits(0,-2,25);
+            //     fabscor->SetParameter(1,9.12429);
+            //     fabscor->SetParLimits(1,0,250);
+            //     fabscor->SetParameter(2,9.61299);
+            //     fabscor->SetParLimits(2,0,200);
+            //     fabscor->SetParameter(3,5.38695);
+            //     fabscor->SetParLimits(3,-15,15);
+            //     fabscor->SetParameter(4,2.77068);
+            //     fabscor->SetParLimits(4,0,500);
+            //     fabscor->SetParameter(5,0.460434);
+            //     fabscor->SetParLimits(5,0,50);
+            //     fabscor->SetParameter(6,-19.9985);
+            //     fabscor->SetParLimits(6,-20,10);
+            //     fabscor->SetParameter(7,0.607371);
+            //     fabscor->SetParLimits(7,0,100);
+            //     fabscor->SetParameter(8,-0.724617);
+			// 	fabscor->SetParLimits(8,-50,50);
+            // }
 
-			if(ieta==21 || ieta==58 || (ieta>=23 && ieta<=25) || ieta==28 || ieta==53 || ieta==56)
-			{
-				fabscor->SetParameter(0,-0.0221278);
-        			fabscor->SetParLimits(0,-2,25);
-        			fabscor->SetParameter(1,1.2);
-        			fabscor->SetParLimits(1,0,250);
-        			fabscor->SetParameter(2,100);
-        			fabscor->SetParLimits(2,0,200);
-        			fabscor->SetParameter(3,-0.0679365);
-        			fabscor->SetParLimits(3,-15,15);
-        			fabscor->SetParameter(4,2.82597);
-       				fabscor->SetParLimits(4,0,500);
-        			fabscor->SetParameter(5,1.8277);
-        			fabscor->SetParLimits(5,-20,50);
-        			fabscor->SetParameter(6,-0.0679365);
-        			fabscor->SetParLimits(6,-20,10);
-        			fabscor->SetParameter(7,3.82597);
-        			fabscor->SetParLimits(7,0,100);
-        			fabscor->SetParameter(8,1.8277);
-				fabscor->SetParLimits(8,-50,50);
-			}
-
-
-			if((ieta>=41 && ieta<=46) || ieta==63 || ieta==67)
-			{
-				fabscor->SetParameter(0,-0.0221278);
-        			fabscor->SetParLimits(0,-2,25);
-        			fabscor->SetParameter(1,30);
-        			fabscor->SetParLimits(1,0,100);
-        			fabscor->SetParameter(2,100);
-        			fabscor->SetParLimits(2,0,200);
-        			fabscor->SetParameter(3,-0.0679365);
-        			fabscor->SetParLimits(3,-15,15);
-        			fabscor->SetParameter(4,2.82597);
-       				fabscor->SetParLimits(4,0,500);
-        			fabscor->SetParameter(5,1.8277);
-        			fabscor->SetParLimits(5,-20,50);
-        			fabscor->SetParameter(6,-0.0679365);
-        			fabscor->SetParLimits(6,-20,10);
-        			fabscor->SetParameter(7,3.82597);
-        			fabscor->SetParLimits(7,0,100);
-        			fabscor->SetParameter(8,1.8277);
-				fabscor->SetParLimits(8,-50,50);
-			}
-
-			if(ieta==28 || ieta==56)
-			{
-				fabscor->SetParameter(0,-0.0221278);
-        			fabscor->SetParLimits(0,-2,25);
-        			fabscor->SetParameter(1,1.2);
-        			fabscor->SetParLimits(1,-100,400);
-        			fabscor->SetParameter(2,100);
-        			fabscor->SetParLimits(2,-100,200);
-        			fabscor->SetParameter(3,-0.0679365);
-        			fabscor->SetParLimits(3,-50,50);
-        			fabscor->SetParameter(4,2.82597);
-       				fabscor->SetParLimits(4,0,500);
-        			fabscor->SetParameter(5,1.8277);
-        			fabscor->SetParLimits(5,-20,50);
-        			fabscor->SetParameter(6,-0.0679365);
-        			fabscor->SetParLimits(6,-20,10);
-        			fabscor->SetParameter(7,3.82597);
-        			fabscor->SetParLimits(7,-100,500);
-        			fabscor->SetParameter(8,1.8277);
-				fabscor->SetParLimits(8,-50,50);
-			}
-*/
+            // for std+gaus 20 eta bins
+            // if (ieta==1 || ieta==2 || ieta==12 || ieta==14 || ieta==17) {
+                // fabscor->SetParameter(0,-0.164434);
+                // fabscor->SetParLimits(0,-2,25);
+                // fabscor->SetParameter(1,14.4235);
+                // fabscor->SetParLimits(1,0,250);
+                // fabscor->SetParameter(2,9.10347);
+                // fabscor->SetParLimits(2,0,200);
+                // fabscor->SetParameter(3,0.472034);
+                // fabscor->SetParLimits(3,-15,15);
+                // fabscor->SetParameter(4,4.98776);
+                // fabscor->SetParLimits(4,0,500);
+                // fabscor->SetParameter(5,0.542722);
+                // fabscor->SetParLimits(5,0,50);
+                // fabscor->SetParameter(6,-0.94372);
+                // fabscor->SetParLimits(6,-20,10);
+                // fabscor->SetParameter(7,1.90992);
+                // fabscor->SetParLimits(7,0,100);
+                // fabscor->SetParameter(8,0.110974);
+                // fabscor->SetParLimits(8,-50,50);
+            // }
+            // fabscor->SetParameter(0,0.398588);
+            // fabscor->SetParameter(1,9.53878);
+            // fabscor->SetParameter(2,6.90837);
+            // fabscor->SetParameter(3,-0.637667);
+            // fabscor->SetParameter(4,10.8076);
+            // fabscor->SetParameter(5,0.487638);
+            if (l2pffit.EqualTo("Gompertz",TString::kIgnoreCase)) {
+                if (ieta==0 || ieta==1 || ieta==2) {
+                    fabscor->SetParameter(0,1.2197);
+                    fabscor->SetParameter(1,-0.461794);
+                    fabscor->SetParameter(2,4.72731);
+                    fabscor->SetParameter(3,-3.12535);
+                }
+            }
 
 			if(alg.find("puppi")!=string::npos){ //Eirini
 			    if(ieta<4 || ieta>77){ //for PUPPI 
@@ -729,7 +717,10 @@ void L2Creator::loopOverEtaBins() {
 
 
     //===== Draw graph Chi2/NDF vs Eta =====
-    TGraph *g_chi2ndf_vs_eta = new TGraph(82, etabin, Chi2NDF);
+    for (auto eta : etabin) {
+        cout << "eta = " << eta << endl;
+    }
+    TGraph *g_chi2ndf_vs_eta = new TGraph(netabins, etabin, Chi2NDF);
     TCanvas *pad1 = new TCanvas("pad1", "",1);
     g_chi2ndf_vs_eta->GetYaxis()->SetTitle("#chi^{2}/ndf");
     g_chi2ndf_vs_eta->GetXaxis()->SetTitle("#eta");
@@ -738,7 +729,7 @@ void L2Creator::loopOverEtaBins() {
     g_chi2ndf_vs_eta->Draw("AP");
     pad1->SaveAs(Form("%s/Chi2NDF_vs_eta.png",outputDir.Data()));
 
-    TGraph *g_prob_vs_eta = new TGraph(82, etabin, Prob);
+    TGraph *g_prob_vs_eta = new TGraph(netabins, etabin, Prob);
     TCanvas *pad2 = new TCanvas("pad2", "",1);
     g_prob_vs_eta->GetYaxis()->SetTitle("Prob.");
     g_prob_vs_eta->GetXaxis()->SetTitle("#eta");
@@ -746,7 +737,7 @@ void L2Creator::loopOverEtaBins() {
     g_prob_vs_eta->Draw("AP");
     pad2->SaveAs(Form("%s/Prob_vs_eta.png",outputDir.Data()));
 
-    TGraph *g_prob_0p009_vs_eta = new TGraph(82, etabin, Prob_0p009);
+    TGraph *g_prob_0p009_vs_eta = new TGraph(netabins, etabin, Prob_0p009);
     TCanvas *pad3 = new TCanvas("pad3", "",1);
     g_prob_0p009_vs_eta->GetYaxis()->SetTitle("Prob");
     g_prob_0p009_vs_eta->GetXaxis()->SetTitle("#eta");
@@ -825,9 +816,9 @@ bool L2Creator::checkFormulaEvaluator() {
                 //
                 // Check that ipt is not outside [ptmin,ptmax]
                 //
-	      if (ipt<ptmin || ipt>ptmax){
-                //cout<<"outside limits "<<ipt<<" "<<ptmin<<" "<<ptmax<<endl;
-		continue;}
+                if (ipt<ptmin || ipt>ptmax){
+                        // cout<<"outside limits "<<ipt<<" "<<ptmin<<" "<<ptmax<<endl;
+                continue;}
 
 
                 //
@@ -1104,6 +1095,22 @@ TString L2Creator::getOfflinePFFunction() {
     else if(l2pffit.EqualTo("spline5",TString::kIgnoreCase)) {
         return "[0]+((x-[1])*([2]+((x-[1])*([3]+((x-[1])*([4]+((x-[1])*([5]+((x-[1])*[6])))))))))";
     }
+    // Lida's functions
+    else if(l2pffit.EqualTo("ErrorFunction",TString::kIgnoreCase)) {
+        return "[0]+[1]*TMath::Erf([2]*log10(x)-[3])";
+    }
+    else if (l2pffit.EqualTo("Logarithmic",TString::kIgnoreCase)) {
+        return "[0]+[1]*log10(x)+[2]*pow(log10(x),2)";
+    }
+    else if (l2pffit.EqualTo("InvLog",TString::kIgnoreCase)) {
+        return "[0]+([1]/(pow(log10(x),2)+[2]))";
+    }
+    else if (l2pffit.EqualTo("Gompertz",TString::kIgnoreCase)) {
+        return "[0]+[1]*exp(-[2]*pow(log10(x),[3]))";
+    }
+    else if (l2pffit.EqualTo("ErrorFunctionXGaussian",TString::kIgnoreCase)) {
+        return "[0]*exp(-[1]*pow(log10(x)-[2],2))*(1+TMath::Erf([3]*(log10(x)-[2])))+[4]";
+    }
     //else if(l2pffit.EqualTo("standard+spline3",TString::kIgnoreCase)) {
     //    return "[0]+([1]/(pow(log10(x),2)+[2]))+([3]*exp(-[4]*(log10(x)-[5])*(log10(x)-[5])))";
     //}
@@ -1145,23 +1152,23 @@ void L2Creator::setOfflinePFParameters(TGraphErrors* gabscor, TF1* fabscor, doub
         fabscor->SetParLimits(4,0,100);
     }
     else if(l2pffit.EqualTo("standard+Gaussian",TString::kIgnoreCase)) {
-/*        fabscor->SetParameter(0,-0.0221278);
-        fabscor->SetParameter(1,119.265);
-        fabscor->SetParameter(2,100);
-        fabscor->SetParameter(3,-0.0679365);
-        fabscor->SetParameter(4,2.82597);
-        fabscor->SetParameter(5,1.8277);
-        fabscor->SetParameter(6,-0.0679365);
-        fabscor->SetParameter(7,3.82597);
-        fabscor->SetParameter(8,1.8277);
-        fabscor->SetParLimits(6,-20,10);
-        fabscor->SetParLimits(7,0,100);
-        fabscor->SetParLimits(3,-15,15);
-        fabscor->SetParLimits(4,0,500);
-        fabscor->SetParLimits(0,-2,25);
-        fabscor->SetParLimits(1,0,250);
-*/
-	fabscor->SetParameter(0,0.0221278);	//v2
+        // fabscor->SetParameter(0,-0.0221278);
+        // fabscor->SetParameter(1,119.265);
+        // fabscor->SetParameter(2,100);
+        // fabscor->SetParameter(3,-0.0679365);
+        // fabscor->SetParameter(4,2.82597);
+        // fabscor->SetParameter(5,1.8277);
+        // fabscor->SetParameter(6,-0.0679365);
+        // fabscor->SetParameter(7,3.82597);
+        // fabscor->SetParameter(8,1.8277);
+        // fabscor->SetParLimits(6,-20,10);
+        // fabscor->SetParLimits(7,0,100);
+        // fabscor->SetParLimits(3,-15,15);
+        // fabscor->SetParLimits(4,0,500);
+        // fabscor->SetParLimits(0,-2,25);
+        // fabscor->SetParLimits(1,0,250);
+
+	    fabscor->SetParameter(0,0.0221278);	//v2
         fabscor->SetParLimits(0,-2,50);
         fabscor->SetParameter(1,14.265);
         fabscor->SetParLimits(1,0,250);
@@ -1178,7 +1185,7 @@ void L2Creator::setOfflinePFParameters(TGraphErrors* gabscor, TF1* fabscor, doub
         fabscor->SetParameter(7,3.82597);
         fabscor->SetParLimits(7,0,100);
         fabscor->SetParameter(8,1.8277);
-	fabscor->SetParLimits(8,-50,50);
+	    fabscor->SetParLimits(8,-50,50);
 
     }
     else if(l2pffit.EqualTo("LogNormal+Gaussian+fixed",TString::kIgnoreCase)) {
@@ -1259,6 +1266,57 @@ void L2Creator::setOfflinePFParameters(TGraphErrors* gabscor, TF1* fabscor, doub
     fabscor->SetParameter(9,-0.0679365);
     fabscor->SetParameter(10,3.82597);
     fabscor->SetParameter(11,1.8277);
+  }
+  else if (l2pffit.EqualTo("ErrorFunction",TString::kIgnoreCase)) {
+    fabscor->SetParameter(0,1.0);
+    fabscor->SetParameter(1,1.0);
+    fabscor->SetParameter(2,-1.0);
+    fabscor->SetParameter(3,2.0);
+
+    fabscor->SetParLimits(0,-10,10);
+    fabscor->SetParLimits(1,-100,100);
+  }
+  else if (l2pffit.EqualTo("Logarithmic",TString::kIgnoreCase)) {
+    fabscor->SetParameter(0,-0.1);
+    fabscor->SetParameter(1,-0.2);
+    fabscor->SetParameter(2,-8);
+
+    fabscor->SetParLimits(0,-100.,100);
+    fabscor->SetParLimits(1,-100.,100.);
+    fabscor->SetParLimits(2,-100.,0.);
+  }
+  else if (l2pffit.EqualTo("InvLog",TString::kIgnoreCase)) {
+    fabscor->SetParameter(0,0.9);
+    fabscor->SetParameter(1,2.0);
+    fabscor->SetParameter(2,0.5);
+
+    fabscor->SetParLimits(0,-10.,10);
+    fabscor->SetParLimits(1,0.,100.);
+    fabscor->SetParLimits(2,0.,100.);
+  }
+  else if (l2pffit.EqualTo("Gompertz",TString::kIgnoreCase)) {
+    fabscor->SetParameter(0,20.);
+    fabscor->SetParameter(1,-0.2);
+    fabscor->SetParameter(2,1.5);
+    fabscor->SetParameter(3,3.4);
+
+    fabscor->SetParLimits(0,-100.,100.);
+    fabscor->SetParLimits(1,-100.,0.);
+    fabscor->SetParLimits(2,0.,1000.);
+    fabscor->SetParLimits(3,-100.,100.);
+  }
+  else if (l2pffit.EqualTo("ErrorFunctionXGaussian",TString::kIgnoreCase)) {
+    fabscor->SetParameter(0,0.5); // controls the height
+    fabscor->SetParameter(1,0.1); // controls the height+width
+    fabscor->SetParameter(2,0.1); // controls the width
+    fabscor->SetParameter(3,1); // controls the turn-on
+    fabscor->SetParameter(4,0.2); // offset in y
+
+    fabscor->SetParLimits(0,0.,100.);
+    fabscor->SetParLimits(1,-100.,100.);
+    fabscor->SetParLimits(2,0.,100.);
+    fabscor->SetParLimits(3,0.,100.);
+    fabscor->SetParLimits(4,0.,100.);
   }
 }
 
@@ -1437,6 +1495,7 @@ void L2Creator::perform_smart_fit(TGraphErrors * gabscor, TF1 * fabscor, int max
             bestIter = fitIter;
             bestRChi2 = rchi2;
         }
+        // std::cout << "\t\tIteration " << fitIter << ": chi2=" << fitResultPtrs.back().Get()->Chi2() << ", ndof=" << fitResultPtrs.back().Get()->Ndf() << ", rchi2=" << rchi2 << endl;
 
         //
         // increment the counter
@@ -1451,9 +1510,15 @@ void L2Creator::perform_smart_fit(TGraphErrors * gabscor, TF1 * fabscor, int max
     for (unsigned int np=0;np < fitResultPtrs.size() ; np++){
         ffh->SetParameters(&fitResultPtrs[bestIter].Get()->Parameters()[0]);
         fabscor->SetParameters(&fitResultPtrs[bestIter].Get()->Parameters()[0]);
+        // std::cout << "\t[" << np << "] = " << fitResultPtrs[bestIter].Get()->Parameters()[0] << std::endl;
     }
     ffh->SetChisquare(fitResultPtrs[bestIter].Get()->Chi2());
     fabscor->SetChisquare(fitResultPtrs[bestIter].Get()->Chi2());
+
+    auto params = fitResultPtrs[bestIter].Get()->Parameters();
+    for (int iparam=0; iparam<ffh->GetNpar(); iparam++) {
+        std::cout << "\t\tParameter " << iparam << ": " << params[iparam] << std::endl;
+    }
 
     //
     // Skip the warnings if using a pure spline and the fit was merely structural
@@ -1465,9 +1530,9 @@ void L2Creator::perform_smart_fit(TGraphErrors * gabscor, TF1 * fabscor, int max
     //
     // warn if the fit diverges from graph at low pt
     //
-    //if (fabscor->Integral(0,10) > 60)
-    //if(abs(gabscor->GetY()[0]-fabscor->Eval(gabscor->GetX()[0]))>0.05)
-    //   cout << "\t***ERROR***, fit for histo " << gabscor->GetName() << " diverges at low pt" << endl;
+    if (fabscor->Integral(0,10) > 60)
+    if(abs(gabscor->GetY()[0]-fabscor->Eval(gabscor->GetX()[0]))>0.05)
+      cout << "\t***ERROR***, fit for histo " << gabscor->GetName() << " diverges at low pt" << endl;
 
     //
     // check for failed fits
